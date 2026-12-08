@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uzhavan Connect - 1-Acre Corner 90° Sweep Wildlife Deterrent (Open Land)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #04120c; color: #f0fdf4; overflow: hidden; }
+
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .card {
+      background: rgba(7, 28, 19, 0.88);
+      border: 1px solid #165238;
+      border-radius: 14px;
+      padding: 14px 16px;
+      max-width: 470px;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    }
+
+    h1 { font-size: 1.08rem; color: #34d399; margin-bottom: 4px; }
+    p { font-size: 0.82rem; color: #a7f3d0; line-height: 1.45; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    button:active { transform: scale(0.97); }
+
+    .btn-sound { background: #f59e0b; color: #1f1300; }
+    .btn-cam { background: #10b981; color: #042f1e; }
+
+    .status-box {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+    }
+
+    .status-box.alert {
+      background: #7f1d1d;
+      border-color: #ef4444;
+      color: #fef2f2;
+      animation: pulse 0.45s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.82; transform: scale(0.995); }
+      to { opacity: 1; transform: scale(1.01); }
+    }
+
+    .legend {
+      font-size: 0.76rem;
+      color: #d1fae5;
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+
+    #canvas-container { width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div class="card">
+      <h1>🐒 1-ஏக்கர் கார்னர் 90° முழு நிலக் காவல் இயந்திரம்</h1>
+      <p>வேலி இல்லாத திறந்தவெளி 1-ஏக்கர் நிலத்தின் <b>ஒரு மூலையில் (Corner)</b> பொருத்தப்பட்டுள்ளது. 1-ஏக்கர் நிலத்தின் எந்தப் பகுதிக்குள் குரங்கு நுழைந்தாலும் 90° கோணத்தில் முழு நிலத்தையும் கவர் செய்து சைரன் & லைட் மூலம் துரத்தும்!</p>
+
+      <div class="controls">
+        <button id="audioToggleBtn" class="btn-sound" onclick="toggleAudio()">🔊 சைரன் சத்தம்: ON (கிளிக் செய்க)</button>
+        <button id="orbitToggleBtn" class="btn-cam" onclick="toggleAutoRotate()">🔄 3D கேமரா சுழற்சி: ON</button>
+      </div>
+
+      <div id="statusBanner" class="status-box">
+        🟢 நிலை: 1-ஏக்கர் நிலம் முழுவதும் கண்காணிக்கப்படுகிறது (90° Corner Sweep...)
+      </div>
+
+      <div class="legend">
+        <span>📍 கார்னர் மவுண்ட் (Corner Pole)</span>
+        <span>📐 90° முழு ஏக்கர் கவரேஜ்</span>
+        <span>📢 110dB லாங்-ரேஞ்ச் சைரன்</span>
+        <span>🚨 Strobe + Spot-Beam Chase</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <!-- Three.js & OrbitControls CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // ============================================================
+    // 1. THREE.JS SCENE SETUP (1-ACRE OPEN FIELD VIEW)
+    // ============================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x04120c);
+    scene.fog = new THREE.FogExp2(0x04120c, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 250);
+    camera.position.set(22, 16, 22);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.85;
+    controls.target.set(0, 1.5, 0);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xa7f3d0, 0.48);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(18, 30, 14);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // ============================================================
+    // 2. 1-ACRE OPEN CULTIVATED LAND (NO FENCE POSTS OR WIRES)
+    // ============================================================
+    const outerGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({ color: 0x051a10, roughness: 0.95 })
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.02;
+    scene.add(outerGround);
+
+    // 1-Acre Cultivated Land Square: X in [-12, +12], Z in [-12, +12]
+    const HALF_ACRE = 12;
+    const acreGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(HALF_ACRE * 2, HALF_ACRE * 2),
+      new THREE.MeshStandardMaterial({ color: 0x0b3b24, roughness: 0.88 })
+    );
+    acreGround.rotation.x = -Math.PI / 2;
+    acreGround.receiveShadow = true;
+    scene.add(acreGround);
+
+    const acreGrid = new THREE.GridHelper(HALF_ACRE * 2, 16, 0x10b981, 0x0e472c);
+    acreGrid.position.y = 0.01;
+    scene.add(acreGrid);
+
+    // Crop Rows across the Open 1-Acre Field
+    const cropMat = new THREE.MeshStandardMaterial({ color: 0x22c55e });
+    for (let x = -9.5; x <= 9.5; x += 2.7) {
+      for (let z = -9.5; z <= 9.5; z += 2.7) {
+        if (x < -8.5 && z < -8.5) continue;
+        const plant = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.25, 6), cropMat);
+        plant.position.set(x, 0.62, z);
+        plant.castShadow = true;
+        scene.add(plant);
+      }
+    }
+
+    // ============================================================
+    // 3. CORNER-MOUNTED 1-ACRE DETERRENT TOWER (AT CORNER -11.5, -11.5)
+    // ============================================================
+    const CORNER_X = -HALF_ACRE + 0.5;
+    const CORNER_Z = -HALF_ACRE + 0.5;
+
+    const cornerTower = new THREE.Group();
+    cornerTower.position.set(CORNER_X, 0, CORNER_Z);
+    scene.add(cornerTower);
+
+    // Heavy Corner Base + Tall 12ft Tower Pole
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.95, 0.7, 16),
+      new THREE.MeshStandardMaterial({ color: 0x334155 })
+    );
+    pedestal.position.y = 0.35;
+    cornerTower.add(pedestal);
+
+    const towerPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.26, 8.2, 16),
+      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 })
+    );
+    towerPole.position.y = 4.1;
+    towerPole.castShadow = true;
+    cornerTower.add(towerPole);
+
+    // Solar Panel on Top
+    const solarPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.12, 1.7),
+      new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.2 })
+    );
+    solarPanel.position.set(0, 8.45, 0);
+    solarPanel.rotation.y = Math.PI / 4;
+    solarPanel.rotation.x = 0.28;
+    cornerTower.add(solarPanel);
+
+    // 90° CORNER SWEEPING TURRET HEAD
+    const DIAGONAL_YAW = Math.PI / 4;
+
+    const turretHead = new THREE.Group();
+    turretHead.position.set(0, 7.1, 0);
+    turretHead.rotation.y = DIAGONAL_YAW;
+    cornerTower.add(turretHead);
+
+    // Weatherproof Control Box
+    const boxMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 0.95, 1.45),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    );
+    turretHead.add(boxMesh);
+
+    // Long-Range Zoom Camera Lens (+Z)
+    const lensMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.3, 0.55, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a })
+    );
+    lensMesh.rotation.x = Math.PI / 2;
+    lensMesh.position.set(0, 0.08, 0.88);
+    turretHead.add(lensMesh);
+
+    // Wide-Angle 90° PIR Sensor Dome (+Z)
+    const pirMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.75
+    });
+    const pirDome = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), pirMat);
+    pirDome.position.set(0, -0.26, 0.76);
+    turretHead.add(pirDome);
+
+    // High-Intensity Strobe Lights (+Z)
+    const strobeMatL = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0x000000, emissiveIntensity: 3.5 });
+    const strobeMatR = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x000000, emissiveIntensity: 3.5 });
+
+    const strobeLedL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.16), strobeMatL);
+    strobeLedL.position.set(-0.28, 0.36, 0.76);
+    const strobeLedR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.16), strobeMatR);
+    strobeLedR.position.set(0.28, 0.36, 0.76);
+    turretHead.add(strobeLedL, strobeLedR);
+
+    // Long-Range Directional Horn Speaker (+Z)
+    const speakerHorn = new THREE.Mesh(
+      new THREE.ConeGeometry(0.55, 1.1, 18, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, side: THREE.DoubleSide })
+    );
+    speakerHorn.rotation.x = -Math.PI / 2;
+    speakerHorn.position.set(0, -0.95, 0.65);
+    turretHead.add(speakerHorn);
+
+    // Full 1-Acre 90° Ground Coverage Sector Wedge
+    const FULL_DIAGONAL = Math.hypot(HALF_ACRE * 2, HALF_ACRE * 2);
+    const sectorMat = new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.13,
+      side: THREE.DoubleSide
+    });
+    const acreSector = new THREE.Mesh(
+      new THREE.CircleGeometry(FULL_DIAGONAL * 0.96, 48, 0, Math.PI / 2),
+      sectorMat
+    );
+    acreSector.rotation.x = Math.PI / 2;
+    acreSector.position.y = 0.06;
+    cornerTower.add(acreSector);
+
+    // Narrow Active Beam Cone attached to Turret (+Z)
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.2,
+      side: THREE.DoubleSide
+    });
+    const activeBeamCone = new THREE.Mesh(new THREE.ConeGeometry(5.5, 28, 24, 1, true), beamMat);
+    activeBeamCone.position.set(0, -3.5, 14);
+    activeBeamCone.rotation.x = -Math.PI / 2.15;
+    turretHead.add(activeBeamCone);
+
+    // Long-Range Acoustic Sound Wave Rings traveling across the 1-Acre field
+    const soundRings = [];
+    for (let i = 0; i < 5; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.85, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0, side: THREE.DoubleSide })
+      );
+      ring.position.set(0, -0.95, 1.3);
+      turretHead.add(ring);
+      soundRings.push({ mesh: ring, phase: i * 0.2 });
+    }
+
+    // Real 3D Strobe Light & Long-Range Chase SpotLight
+    const sirenPointLight = new THREE.PointLight(0xff2222, 0, 35);
+    sirenPointLight.position.set(0, 0.8, 1.4);
+    turretHead.add(sirenPointLight);
+
+    const chaseSpotLight = new THREE.SpotLight(0xffffff, 0, 50, Math.PI / 5, 0.35, 0.8);
+    chaseSpotLight.position.set(0, 0.2, 1.1);
+    turretHead.add(chaseSpotLight);
+    scene.add(chaseSpotLight.target);
+
+    // ============================================================
+    // 4. MONKEYS ENTERING THE 1-ACRE FIELD FROM DIFFERENT EDGES
+    // ============================================================
+    function createMonkeyMesh(furHex) {
+      const grp = new THREE.Group();
+      const furMat = new THREE.MeshStandardMaterial({ color: furHex });
+      const faceMat = new THREE.MeshStandardMaterial({ color: 0xfde68a });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), furMat);
+      body.position.y = 0.82;
+      body.castShadow = true;
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.43, 14, 14), furMat);
+      head.position.set(0, 1.6, 0.14);
+
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), faceMat);
+      snout.position.set(0, 1.54, 0.48);
+
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.25, 8), furMat);
+      tail.position.set(0, 1.15, -0.68);
+      tail.rotation.x = -0.6;
+
+      grp.add(body, head, snout, tail);
+      scene.add(grp);
+      return grp;
+    }
+
+    const monkeys = [
+      {
+        label: 'கிழக்கு எல்லை (East Side)',
+        mesh: createMonkeyMesh(0x92400e),
+        startX: 16.5, startZ: -4.0,
+        targetX: 4.5, targetZ: -3.5,
+        x: 16.5, z: -4.0,
+        speed: 3.3,
+        state: 'ENTERING',
+        waitTimer: 0
+      },
+      {
+        label: 'தெற்கு எல்லை (South Side)',
+        mesh: createMonkeyMesh(0x78350f),
+        startX: -3.0, startZ: 17.5,
+        targetX: -2.5, targetZ: 5.5,
+        x: -3.0, z: 17.5,
+        speed: 3.1,
+        state: 'ENTERING',
+        waitTimer: 0
+      },
+      {
+        label: 'எதிர் மூலை (Far Corner - 1 Acre End)',
+        mesh: createMonkeyMesh(0xa16207),
+        startX: 17.5, startZ: 17.5,
+        targetX: 7.5, targetZ: 7.5,
+        x: 17.5, z: 17.5,
+        speed: 3.4,
+        state: 'ENTERING',
+        waitTimer: 0
+      }
+    ];
+
+    function isInsideOneAcre(x, z) {
+      return x >= -HALF_ACRE && x <= HALF_ACRE && z >= -HALF_ACRE && z <= HALF_ACRE;
+    }
+
+    // ============================================================
+    // 5. PURE SIREN SOUND ENGINE (NO SPEECH VOICE)
+    // ============================================================
+    let audioEnabled = true;
+    let audioCtx = null;
+    let lastSoundTime = 0;
+
+    function unlockAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    window.addEventListener('pointerdown', unlockAudioContext, { once: false });
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      unlockAudioContext();
+      document.getElementById('audioToggleBtn').textContent = audioEnabled
+        ? '🔊 சைரன் சத்தம்: ON'
+        : '🔇 சைரன் சத்தம்: OFF';
+    }
+
+    function toggleAutoRotate() {
+      controls.autoRotate = !controls.autoRotate;
+      document.getElementById('orbitToggleBtn').textContent = controls.autoRotate
+        ? '🔄 3D கேமரா சுழற்சி: ON'
+        : '⏸️ 3D கேமரா சுழற்சி: OFF';
+    }
+
+    function playDeterrentHornPulse() {
+      if (!audioEnabled) return;
+      try {
+        unlockAudioContext();
+        if (!audioCtx || audioCtx.state !== 'running') return;
+
+        const now = audioCtx.currentTime;
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+
+        osc1.frequency.setValueAtTime(740, now);
+        osc1.frequency.exponentialRampToValueAtTime(2150, now + 0.13);
+        osc1.frequency.exponentialRampToValueAtTime(860, now + 0.27);
+
+        osc2.frequency.setValueAtTime(1480, now);
+        osc2.frequency.exponentialRampToValueAtTime(2650, now + 0.13);
+        osc2.frequency.exponentialRampToValueAtTime(1120, now + 0.27);
+
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.29);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.3);
+        osc2.stop(now + 0.3);
+      } catch (_) {}
+    }
+
+    // ============================================================
+    // 6. CORNER 90° SWEEP & FULL 1-ACRE DETECTION ANIMATION LOOP
+    // ============================================================
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    const clock = new THREE.Clock();
+    const statusBanner = document.getElementById('statusBanner');
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+
+      let activeIntruder = null;
+      let minCornerDist = Infinity;
+
+      monkeys.forEach((m, idx) => {
+        if (m.state === 'ENTERING') {
+          const dx = m.targetX - m.x;
+          const dz = m.targetZ - m.z;
+          const distToTarget = Math.hypot(dx, dz);
+
+          if (distToTarget > 0.2) {
+            m.x += (dx / distToTarget) * m.speed * dt;
+            m.z += (dz / distToTarget) * m.speed * dt;
+            m.mesh.rotation.y = Math.atan2(dx, dz);
+          }
+
+          m.mesh.position.set(m.x, Math.abs(Math.sin(t * 11 + idx)) * 0.26, m.z);
+
+          if (isInsideOneAcre(m.x, m.z)) {
+            m.state = 'FLEEING';
+          }
+        } else if (m.state === 'FLEEING') {
+          const dx = m.startX - m.x;
+          const dz = m.startZ - m.z;
+          const distOut = Math.hypot(dx, dz);
+
+          if (distOut > 0.3) {
+            m.x += (dx / distOut) * 6.2 * dt;
+            m.z += (dz / distOut) * 6.2 * dt;
+            m.mesh.rotation.y = Math.atan2(dx, dz);
+            m.mesh.rotation.z = Math.sin(t * 22) * 0.16;
+            m.mesh.position.set(m.x, Math.abs(Math.sin(t * 19 + idx)) * 0.44, m.z);
+          } else {
+            m.mesh.rotation.z = 0;
+            m.mesh.position.y = 0;
+            m.state = 'WAITING';
+            m.waitTimer = 1.4 + idx * 0.7;
+          }
+        } else if (m.state === 'WAITING') {
+          m.waitTimer -= dt;
+          if (m.waitTimer <= 0) {
+            m.state = 'ENTERING';
+          }
+        }
+
+        if (
+          m.x >= -(HALF_ACRE + 1.0) &&
+          m.x <= HALF_ACRE + 1.0 &&
+          m.z >= -(HALF_ACRE + 1.0) &&
+          m.z <= HALF_ACRE + 1.0
+        ) {
+          const dFromCorner = Math.hypot(m.x - CORNER_X, m.z - CORNER_Z);
+          if (dFromCorner < minCornerDist) {
+            minCornerDist = dFromCorner;
+            activeIntruder = m;
+          }
+        }
+      });
+
+      // ============================================================
+      // CORNER TURRET AIMING (90° SWEEP ACROSS ENTIRE 1-ACRE LAND)
+      // ============================================================
+      if (activeIntruder) {
+        const targetYaw = Math.atan2(
+          activeIntruder.x - CORNER_X,
+          activeIntruder.z - CORNER_Z
+        );
+        const diff = normalizeAngle(targetYaw - turretHead.rotation.y);
+        turretHead.rotation.y = normalizeAngle(turretHead.rotation.y + diff * Math.min(1, dt * 12));
+
+        chaseSpotLight.target.position.copy(activeIntruder.mesh.position);
+        chaseSpotLight.target.updateMatrixWorld();
+
+        statusBanner.classList.add('alert');
+        statusBanner.textContent = `🚨 1-ஏக்கர் அலர்ட்! ${activeIntruder.label} வழியாக குரங்கு நுழைந்தது — கார்னர் மெஷின் லைட் & சைரனுடன் விரட்டுகிறது!`;
+
+        sectorMat.color.setHex(0xef4444);
+        sectorMat.opacity = 0.24;
+        beamMat.color.setHex(0xef4444);
+        beamMat.opacity = 0.34;
+        pirMat.emissive.setHex(0xef4444);
+
+        const flashPhase = Math.floor(t * 18) % 2 === 0;
+        strobeMatL.emissive.setHex(flashPhase ? 0xff1111 : 0x000000);
+        strobeMatR.emissive.setHex(!flashPhase ? 0x38bdf8 : 0xffffff);
+        sirenPointLight.color.setHex(flashPhase ? 0xff2222 : 0x38bdf8);
+        sirenPointLight.intensity = 6.0;
+        chaseSpotLight.intensity = flashPhase ? 5.0 : 2.0;
+
+        soundRings.forEach((r) => {
+          const progress = (t * 1.9 + r.phase) % 1;
+          const scale = 1 + progress * 14;
+          r.mesh.scale.set(scale, scale, 1);
+          r.mesh.position.z = 1.3 + progress * 22.0;
+          r.mesh.material.opacity = (1 - progress) * 0.85;
+        });
+
+        if (t - lastSoundTime > 0.34) {
+          lastSoundTime = t;
+          playDeterrentHornPulse();
+        }
+      } else {
+        turretHead.rotation.y = DIAGONAL_YAW + Math.sin(t * 1.3) * (Math.PI / 4.2);
+
+        statusBanner.classList.remove('alert');
+        statusBanner.textContent = '🟢 நிலை: 1-ஏக்கர் நிலம் முழுவதும் கண்காணிக்கப்படுகிறது (90° Corner Sweep...)';
+
+        sectorMat.color.setHex(0x10b981);
+        sectorMat.opacity = 0.13;
+        beamMat.color.setHex(0x34d399);
+        beamMat.opacity = 0.2;
+        pirMat.emissive.setHex(0x10b981);
+
+        strobeMatL.emissive.setHex(0x000000);
+        strobeMatR.emissive.setHex(0x000000);
+        sirenPointLight.intensity = 0;
+        chaseSpotLight.intensity = 0;
+        soundRings.forEach((r) => (r.mesh.material.opacity = 0));
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
